@@ -351,11 +351,11 @@ function renderPage({ market, news, token }) {
     }
     .news-item {
       border-top: 1px solid #000;
-      padding: 14px 0;
+      padding: 8px 0;
     }
     .news-time {
       font-size: 20px;
-      margin-bottom: 5px;
+      margin-bottom: 3px;
     }
     .news-title {
       font-size: 24px;
