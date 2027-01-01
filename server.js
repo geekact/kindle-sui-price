@@ -2,7 +2,7 @@ import http from "node:http";
 
 const PORT = Number.parseInt(process.env.PORT || "8787", 10);
 const ONE_MINUTE = 60 * 1000;
-const THIRTY_MINUTES = 30 * ONE_MINUTE;
+const TEN_MINUTES = 10 * ONE_MINUTE;
 const BLOCKED_PAGE_TEXT = ["请保持打开", "数据来源", "人民币"];
 const DISPLAY_TIME_ZONE = "Asia/Shanghai";
 const DEFAULT_TOKEN = "sui";
@@ -285,7 +285,7 @@ async function refreshNews() {
 }
 
 async function getNews() {
-  if (state.news.length > 0 && Date.now() - state.newsFetchedAt < THIRTY_MINUTES) {
+  if (state.news.length > 0 && Date.now() - state.newsFetchedAt < TEN_MINUTES) {
     return state.news;
   }
   if (!state.newsPromise) {
