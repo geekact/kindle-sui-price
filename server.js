@@ -5,11 +5,56 @@ const ONE_MINUTE = 60 * 1000;
 const THIRTY_MINUTES = 30 * ONE_MINUTE;
 const BLOCKED_PAGE_TEXT = ["请保持打开", "数据来源", "人民币"];
 const DISPLAY_TIME_ZONE = "Asia/Shanghai";
+const DEFAULT_TOKEN = "sui";
+const TOKEN_PATTERN = /^[a-z0-9-]{2,24}$/;
+const KNOWN_COIN_IDS = {
+  "1inch": "1inch",
+  aave: "aave",
+  ada: "cardano",
+  apt: "aptos",
+  arb: "arbitrum",
+  atom: "cosmos",
+  avax: "avalanche-2",
+  bch: "bitcoin-cash",
+  bnb: "binancecoin",
+  bonk: "bonk",
+  btc: "bitcoin",
+  doge: "dogecoin",
+  dot: "polkadot",
+  ena: "ethena",
+  eth: "ethereum",
+  fil: "filecoin",
+  hbar: "hedera-hashgraph",
+  hype: "hyperliquid",
+  inj: "injective-protocol",
+  jup: "jupiter-exchange-solana",
+  ldo: "lido-dao",
+  link: "chainlink",
+  ltc: "litecoin",
+  near: "near",
+  okb: "okb",
+  op: "optimism",
+  pepe: "pepe",
+  pol: "polygon-ecosystem-token",
+  render: "render-token",
+  shib: "shiba-inu",
+  sol: "solana",
+  sui: "sui",
+  tia: "celestia",
+  ton: "the-open-network",
+  trx: "tron",
+  uni: "uniswap",
+  usdc: "usd-coin",
+  usdt: "tether",
+  wif: "dogwifcoin",
+  xlm: "stellar",
+  xrp: "ripple"
+};
 
 const state = {
-  market: null,
-  marketFetchedAt: 0,
-  marketPromise: null,
+  markets: new Map(),
+  marketPromises: new Map(),
+  coinIds: new Map(Object.entries(KNOWN_COIN_IDS)),
   news: [],
   newsFetchedAt: 0,
   newsPromise: null
@@ -108,12 +153,43 @@ async function fetchText(url, timeoutMs = 8000) {
   }
 }
 
-async function fetchMarketFromCoinGecko() {
+function normalizeTokenPath(pathname) {
+  if (pathname === "/" || pathname === "") return DEFAULT_TOKEN;
+  const token = decodeURIComponent(pathname).replace(/^\/+|\/+$/g, "").trim().toLowerCase();
+  if (token.includes("/")) return null;
+  if (!TOKEN_PATTERN.test(token)) return null;
+  return token;
+}
+
+async function resolveCoinGeckoId(token) {
+  if (state.coinIds.has(token)) {
+    return state.coinIds.get(token);
+  }
+
+  const data = await fetchJson(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(token)}`);
+  const coins = Array.isArray(data.coins) ? data.coins : [];
+  const exactSymbol = coins
+    .filter((coin) => String(coin.symbol || "").toLowerCase() === token)
+    .sort((a, b) => (a.market_cap_rank || Number.MAX_SAFE_INTEGER) - (b.market_cap_rank || Number.MAX_SAFE_INTEGER))[0];
+  const exactId = coins.find((coin) => String(coin.id || "").toLowerCase() === token);
+  const coin = exactSymbol || exactId || coins[0];
+
+  if (!coin?.id) {
+    throw new Error(`No CoinGecko match for ${token}`);
+  }
+
+  state.coinIds.set(token, coin.id);
+  return coin.id;
+}
+
+async function fetchMarketFromCoinGecko(token) {
+  const coinId = await resolveCoinGeckoId(token);
   const data = await fetchJson(
-    "https://api.coingecko.com/api/v3/coins/sui?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false"
+    `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(coinId)}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`
   );
   const market = data.market_data || {};
   return {
+    symbol: String(data.symbol || token).toUpperCase(),
     price: Number(market.current_price?.usd),
     change24h: Number(market.price_change_percentage_24h),
     high24h: Number(market.high_24h?.usd),
@@ -122,11 +198,13 @@ async function fetchMarketFromCoinGecko() {
   };
 }
 
-async function fetchMarketFromCoinbase() {
-  const stats = await fetchJson("https://api.exchange.coinbase.com/products/SUI-USD/stats");
+async function fetchMarketFromCoinbase(token) {
+  const symbol = token.toUpperCase();
+  const stats = await fetchJson(`https://api.exchange.coinbase.com/products/${encodeURIComponent(symbol)}-USD/stats`);
   const price = Number(stats.last);
   const open = Number(stats.open);
   return {
+    symbol,
     price,
     change24h: Number.isFinite(price) && Number.isFinite(open) && open !== 0
       ? ((price - open) / open) * 100
@@ -137,31 +215,35 @@ async function fetchMarketFromCoinbase() {
   };
 }
 
-async function refreshMarket() {
+async function refreshMarket(token) {
   try {
-    state.market = await fetchMarketFromCoinGecko();
+    const market = await fetchMarketFromCoinGecko(token);
+    state.markets.set(token, { market, fetchedAt: Date.now() });
+    return market;
   } catch (error) {
-    console.error("CoinGecko market fetch failed:", error.message);
-    state.market = await fetchMarketFromCoinbase();
+    console.error(`CoinGecko market fetch failed for ${token}:`, error.message);
+    const market = await fetchMarketFromCoinbase(token);
+    state.markets.set(token, { market, fetchedAt: Date.now() });
+    return market;
   }
-  state.marketFetchedAt = Date.now();
-  return state.market;
 }
 
-async function getMarket() {
-  if (state.market && Date.now() - state.marketFetchedAt < ONE_MINUTE) {
-    return state.market;
+async function getMarket(token) {
+  const cached = state.markets.get(token);
+  if (cached?.market && Date.now() - cached.fetchedAt < ONE_MINUTE) {
+    return cached.market;
   }
-  if (!state.marketPromise) {
-    state.marketPromise = refreshMarket().finally(() => {
-      state.marketPromise = null;
+  if (!state.marketPromises.has(token)) {
+    const promise = refreshMarket(token).finally(() => {
+      state.marketPromises.delete(token);
     });
+    state.marketPromises.set(token, promise);
   }
   try {
-    return await state.marketPromise;
+    return await state.marketPromises.get(token);
   } catch (error) {
-    console.error("Market refresh failed:", error.message);
-    return state.market;
+    console.error(`Market refresh failed for ${token}:`, error.message);
+    return cached?.market || null;
   }
 }
 
@@ -219,7 +301,8 @@ async function getNews() {
   }
 }
 
-function renderPage({ market, news }) {
+function renderPage({ market, news, token }) {
+  const symbol = market?.symbol || token.toUpperCase();
   const fallbackNews = Array.from({ length: 5 }, () => ({
     title: "快讯暂时不可用，稍后自动更新",
     publishedAt: new Date()
@@ -232,7 +315,7 @@ function renderPage({ market, news }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="60">
-  <title>SUI/USD</title>
+  <title>${escapeHtml(symbol)}/USD</title>
   <style>
     html, body {
       margin: 0;
@@ -281,7 +364,7 @@ function renderPage({ market, news }) {
   </style>
 </head>
 <body>
-  <h1>SUI/USD</h1>
+  <h1>${escapeHtml(symbol)}/USD</h1>
   <div class="price-line">
     <span class="price">${escapeHtml(formatUsd(market?.price))}</span><span class="change">${escapeHtml(formatPercent(market?.change24h))}</span>
   </div>
@@ -302,20 +385,21 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
-  if (url.pathname !== "/") {
+  const token = normalizeTokenPath(url.pathname);
+  if (!token) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Not Found");
     return;
   }
 
-  const [market, news] = await Promise.all([getMarket(), getNews()]);
+  const [market, news] = await Promise.all([getMarket(token), getNews()]);
   response.writeHead(200, {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store"
   });
-  response.end(renderPage({ market, news }));
+  response.end(renderPage({ market, news, token }));
 });
 
 server.listen(PORT, () => {
-  console.log(`SUI/USD Kindle page listening on ${PORT}`);
+  console.log(`Kindle price page listening on ${PORT}`);
 });
