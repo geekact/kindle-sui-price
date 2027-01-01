@@ -2,6 +2,7 @@ import http from "node:http";
 
 const PORT = Number.parseInt(process.env.PORT || "8787", 10);
 const ONE_MINUTE = 60 * 1000;
+const THIRTY_SECONDS = 30 * 1000;
 const TEN_MINUTES = 10 * ONE_MINUTE;
 const BLOCKED_PAGE_TEXT = ["请保持打开", "数据来源", "人民币"];
 const DISPLAY_TIME_ZONE = "Asia/Shanghai";
@@ -230,7 +231,7 @@ async function refreshMarket(token) {
 
 async function getMarket(token) {
   const cached = state.markets.get(token);
-  if (cached?.market && Date.now() - cached.fetchedAt < ONE_MINUTE) {
+  if (cached?.market && Date.now() - cached.fetchedAt < THIRTY_SECONDS) {
     return cached.market;
   }
   if (!state.marketPromises.has(token)) {
