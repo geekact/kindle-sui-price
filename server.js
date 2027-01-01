@@ -366,11 +366,11 @@ function renderPage({ market, news, token }) {
       padding: 8px 0;
     }
     .news-time {
-      font-size: 18px;
+      font-size: 16px;
       margin-bottom: 3px;
     }
     .news-title {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: normal;
     }
   </style>
