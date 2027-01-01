@@ -3,6 +3,7 @@ import http from "node:http";
 const PORT = Number.parseInt(process.env.PORT || "8787", 10);
 const ONE_MINUTE = 60 * 1000;
 const THIRTY_MINUTES = 30 * ONE_MINUTE;
+const BLOCKED_PAGE_TEXT = ["请保持打开", "数据来源", "人民币"];
 
 const state = {
   market: null,
@@ -177,13 +178,16 @@ function parseRssItems(xml) {
       publishedAt: new Date(decodeEntities(pubDate))
     });
   }
-  return items.filter((item) => !Number.isNaN(item.publishedAt.getTime()));
+  return items.filter((item) => {
+    if (Number.isNaN(item.publishedAt.getTime())) return false;
+    return !BLOCKED_PAGE_TEXT.some((text) => item.title.includes(text));
+  });
 }
 
 async function refreshNews() {
   const feeds = [
-    "https://cointelegraph.com/rss",
-    "https://www.coindesk.com/arc/outboundfeeds/rss/"
+    "https://www.panewslab.com/rss.xml",
+    "https://cn.cointelegraph.com/rss"
   ];
   const settled = await Promise.allSettled(feeds.map((feed) => fetchText(feed)));
   const items = settled
@@ -238,7 +242,7 @@ function renderPage({ market, news }) {
       padding: 0;
       background: #fff;
       color: #000;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: Arial, Helvetica, "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
       line-height: 1.35;
     }
     body {
