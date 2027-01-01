@@ -4,6 +4,7 @@ const PORT = Number.parseInt(process.env.PORT || "8787", 10);
 const ONE_MINUTE = 60 * 1000;
 const THIRTY_MINUTES = 30 * ONE_MINUTE;
 const BLOCKED_PAGE_TEXT = ["请保持打开", "数据来源", "人民币"];
+const DISPLAY_TIME_ZONE = "Asia/Shanghai";
 
 const state = {
   market: null,
@@ -43,15 +44,26 @@ function formatDateTime(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "--";
   return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "UTC",
+    timeZone: DISPLAY_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hour12: false,
-    timeZoneName: "short"
+    hour12: false
+  }).format(date);
+}
+
+function formatTime(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "--";
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: DISPLAY_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
   }).format(date);
 }
 
@@ -221,7 +233,7 @@ async function getNews() {
 
 function renderPage({ market, news }) {
   const hasMarket = Boolean(market);
-  const updatedAt = hasMarket ? formatDateTime(market.updatedAt) : "--";
+  const updatedAt = hasMarket ? formatTime(market.updatedAt) : "--";
   const generatedAt = formatDateTime(new Date());
   const fallbackNews = Array.from({ length: 5 }, () => ({
     title: "快讯暂时不可用，稍后自动更新",
@@ -276,13 +288,6 @@ function renderPage({ market, news }) {
     .stats div {
       margin: 8px 0;
     }
-    .section-title {
-      border-top: 3px solid #000;
-      margin: 26px 0 12px;
-      padding-top: 14px;
-      font-size: 30px;
-      font-weight: bold;
-    }
     .news-item {
       border-top: 1px solid #000;
       padding: 14px 0;
@@ -309,11 +314,8 @@ function renderPage({ market, news }) {
     <span class="price">${escapeHtml(formatUsd(market?.price))}</span><span class="change">${escapeHtml(formatPercent(market?.change24h))}</span>
   </div>
   <div class="stats">
-    <div>24h 最高：${escapeHtml(formatUsd(market?.high24h))}</div>
-    <div>24h 最低：${escapeHtml(formatUsd(market?.low24h))}</div>
     <div>更新时间：${escapeHtml(updatedAt)}</div>
   </div>
-  <div class="section-title">币圈快讯</div>
   ${newsItems.map((item) => `<div class="news-item">
     <div class="news-time">${escapeHtml(formatDateTime(item.publishedAt))}</div>
     <div class="news-title">${escapeHtml(item.title)}</div>
