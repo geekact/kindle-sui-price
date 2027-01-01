@@ -330,7 +330,7 @@ function renderPage({ market, news, token }) {
     }
     h1 {
       margin: 0 0 4px;
-      font-size: 36px;
+      font-size: 30px;
       font-weight: normal;
       letter-spacing: 1px;
     }
