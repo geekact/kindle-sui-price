@@ -55,18 +55,6 @@ function formatDateTime(value) {
   }).format(date);
 }
 
-function formatTime(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: DISPLAY_TIME_ZONE,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-  }).format(date);
-}
-
 function decodeEntities(value) {
   return value
     .replace(/<!\[CDATA\[(.*?)\]\]>/gs, "$1")
@@ -232,9 +220,6 @@ async function getNews() {
 }
 
 function renderPage({ market, news }) {
-  const hasMarket = Boolean(market);
-  const updatedAt = hasMarket ? formatTime(market.updatedAt) : "--";
-  const generatedAt = formatDateTime(new Date());
   const fallbackNews = Array.from({ length: 5 }, () => ({
     title: "快讯暂时不可用，稍后自动更新",
     publishedAt: new Date()
@@ -281,13 +266,6 @@ function renderPage({ market, news }) {
       font-size: 34px;
       font-weight: bold;
     }
-    .stats {
-      margin: 18px 0 28px;
-      font-size: 30px;
-    }
-    .stats div {
-      margin: 8px 0;
-    }
     .news-item {
       border-top: 1px solid #000;
       padding: 14px 0;
@@ -300,12 +278,6 @@ function renderPage({ market, news }) {
       font-size: 26px;
       font-weight: bold;
     }
-    .foot {
-      border-top: 1px solid #000;
-      margin-top: 22px;
-      padding-top: 12px;
-      font-size: 20px;
-    }
   </style>
 </head>
 <body>
@@ -313,14 +285,10 @@ function renderPage({ market, news }) {
   <div class="price-line">
     <span class="price">${escapeHtml(formatUsd(market?.price))}</span><span class="change">${escapeHtml(formatPercent(market?.change24h))}</span>
   </div>
-  <div class="stats">
-    <div>更新时间：${escapeHtml(updatedAt)}</div>
-  </div>
   ${newsItems.map((item) => `<div class="news-item">
     <div class="news-time">${escapeHtml(formatDateTime(item.publishedAt))}</div>
     <div class="news-title">${escapeHtml(item.title)}</div>
   </div>`).join("\n  ")}
-  <div class="foot">页面生成：${escapeHtml(generatedAt)}</div>
 </body>
 </html>`;
 }
