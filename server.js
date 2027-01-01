@@ -326,7 +326,7 @@ function renderPage({ market, news, token }) {
       line-height: 1.35;
     }
     body {
-      padding: 28px 24px;
+      padding: 12px 24px 24px;
     }
     h1 {
       margin: 0 0 4px;
