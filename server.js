@@ -1,4 +1,5 @@
 import http from "node:http";
+import { createHash } from "node:crypto";
 
 const PORT = Number.parseInt(process.env.PORT || "8787", 10);
 const ONE_MINUTE = 60 * 1000;
@@ -68,6 +69,16 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+function createEtag(value) {
+  return `"${createHash("sha1").update(value).digest("base64url")}"`;
+}
+
+function requestMatchesEtag(request, etag) {
+  return String(request.headers["if-none-match"] || "")
+    .split(/\s*,\s*/)
+    .includes(etag);
 }
 
 function formatUsd(value) {
@@ -315,7 +326,7 @@ function renderPage({ market, news, token }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="180">
+  <meta http-equiv="refresh" content="120">
   <title>${escapeHtml(symbol)}/USD</title>
   <style>
     html, body {
@@ -394,11 +405,25 @@ const server = http.createServer(async (request, response) => {
   }
 
   const [market, news] = await Promise.all([getMarket(token), getNews()]);
+  const body = renderPage({ market, news, token });
+  const etag = createEtag(body);
+  const cacheHeaders = {
+    "cache-control": "no-cache, max-age=0, must-revalidate",
+    "etag": etag
+  };
+
+  if (requestMatchesEtag(request, etag)) {
+    response.writeHead(304, cacheHeaders);
+    response.end();
+    return;
+  }
+
   response.writeHead(200, {
+    ...cacheHeaders,
     "content-type": "text/html; charset=utf-8",
-    "cache-control": "no-store"
+    "content-length": Buffer.byteLength(body)
   });
-  response.end(renderPage({ market, news, token }));
+  response.end(body);
 });
 
 server.listen(PORT, () => {
