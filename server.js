@@ -358,7 +358,7 @@ function renderPage({ market, news, token }) {
       margin-bottom: 5px;
     }
     .news-title {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: bold;
     }
   </style>
