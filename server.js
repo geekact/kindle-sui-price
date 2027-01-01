@@ -354,7 +354,7 @@ function renderPage({ market, news, token }) {
       padding: 14px 0;
     }
     .news-time {
-      font-size: 22px;
+      font-size: 20px;
       margin-bottom: 5px;
     }
     .news-title {
