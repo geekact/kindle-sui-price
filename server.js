@@ -384,6 +384,32 @@ function renderPage({ market, news, token }) {
     <div class="news-time">${escapeHtml(formatDateTime(item.publishedAt))}</div>
     <div class="news-title">${escapeHtml(item.title)}</div>
   </div>`).join("\n  ")}
+  <script>
+    (function () {
+      var wakeLock = null;
+
+      function requestWakeLock() {
+        if (!("wakeLock" in navigator) || document.visibilityState !== "visible") {
+          return;
+        }
+
+        navigator.wakeLock.request("screen").then(function (lock) {
+          wakeLock = lock;
+          wakeLock.addEventListener("release", function () {
+            wakeLock = null;
+          });
+        }).catch(function () {});
+      }
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") {
+          requestWakeLock();
+        }
+      });
+
+      requestWakeLock();
+    })();
+  </script>
 </body>
 </html>`;
 }
